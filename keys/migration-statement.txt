@@ -1,0 +1,6 @@
+TronLink release signing key transition statement
+Date: 2026-12-21
+Old primary key: FCEDE8DA18929685D26CCAE0239CEF92FB863096
+Old signing subkey: 7B910EA80207596075E6D7BA5D34F7A6550473BA
+New primary key: 8D7D6EAB2E21D0374DFE97D57617A4A08FE0B3FE
+Future releases will be signed by a signing subkey bound to the new primary key.
