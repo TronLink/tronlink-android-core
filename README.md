@@ -39,7 +39,7 @@ tronlink-android-core.aar is signed by the gpg key as below. You can use the gpg
   uid: build_tronlink <build@tronlink.org>
   ```
 
-Public key: [keys/tronlink-release-key-2026.asc](./keys/tronlink-release-key-2026.asc). Signatures and SHA-256 checksums of each release are in [signatures/](./signatures).
+Signatures and SHA-256 checksums of each release are in [signatures/](./signatures).
 
  For example:
 
@@ -49,7 +49,7 @@ Public key: [keys/tronlink-release-key-2026.asc](./keys/tronlink-release-key-202
   gpg: Good signature from "build_tronlink <build@tronlink.org>"
   ```
 
-The previous key `7B910EA80207596075E6D7BA5D34F7A6550473BA` is retired; see the signed [key transition statement](./keys/migration-statement.txt.asc).
+The previous key `7B910EA80207596075E6D7BA5D34F7A6550473BA` is retired; see the key transition statement signed by the [old](./keys/migration-statement.old-subkey.asc) and [new](./keys/migration-statement.new-subkey.asc) keys.
 
 ## Demo
 
