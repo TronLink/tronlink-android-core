@@ -35,7 +35,7 @@ implementation 'com.github.TronLink:tronlink-android-core:1.0.2@aar'
 tronlink-android-core.aar is signed by the gpg key as below. You can use the gpg public key to verify the integrity of the officially released core library.
 
   ```
-  pub: C5A30CD9A99B0BB19505D6D62C03195F1223B148
+  sub: C5A30CD9A99B0BB19505D6D62C03195F1223B148
   uid: build_tronlink <build@tronlink.org>
   ```
 
