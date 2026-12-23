@@ -35,18 +35,31 @@ implementation 'com.github.TronLink:tronlink-android-core:1.0.2@aar'
 tronlink-android-core.aar is signed by the gpg key as below. You can use the gpg public key to verify the integrity of the officially released core library.
 
   ```
-  pub: 7B910EA80207596075E6D7BA5D34F7A6550473BA
+  sub: C5A30CD9A99B0BB19505D6D62C03195F1223B148
   uid: build_tronlink <build@tronlink.org>
   ```
+
+Get the public key:
+
+  ```
+  # Current key (keys.openpgp.org)
+  gpg --keyserver hkps://keys.openpgp.org --recv-keys C5A30CD9A99B0BB19505D6D62C03195F1223B148
+
+  # Previous key, retired (keyserver.ubuntu.com)
+  gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys 7B910EA80207596075E6D7BA5D34F7A6550473BA
+  ```
+
+Signatures and SHA-256 checksums of each release are in [signatures/](./signatures).
 
  For example:
 
   ```
   #gpg --verify tronlink-android-core-xxx.aar.asc tronlink-android-core-xxx.aar
-  gpg: Signature made 一  7/29 16:03:14 2024 CST
-  gpg:                using RSA key 7B910EA80207596075E6D7BA5D34F7A6550473BA
+  gpg:                using RSA key C5A30CD9A99B0BB19505D6D62C03195F1223B148
   gpg: Good signature from "build_tronlink <build@tronlink.org>"
   ```
+
+The previous key `7B910EA80207596075E6D7BA5D34F7A6550473BA` is retired; see the key transition statement signed by the [old](./keys/migration-statement.old-subkey.asc) and [new](./keys/migration-statement.new-subkey.asc) keys.
 
 ## Demo
 
