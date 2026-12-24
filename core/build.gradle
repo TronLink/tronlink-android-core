@@ -100,7 +100,7 @@ dependencies {
     implementation 'org.apache.commons:commons-lang3:3.5'
     implementation 'androidx.multidex:multidex:2.0.0'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
-    implementation 'org.bouncycastle:bcprov-jdk18on:1.84'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.86'
 
     // 1.18.34 matches the main tronlink-android project; 1.18.24 breaks on JDK 21 javac
     // (NoSuchFieldError: JCImport.qualid changed type in JDK 21, fixed in Lombok 1.18.30+).
