@@ -10,9 +10,9 @@ android {
     compileSdk 36
     namespace = "org.tron"
     defaultConfig {
-        minSdk 23   // Q-11: Room 2.8.4 requires API 23+; 21 was a false promise to consumers
-        versionCode 16
-        versionName "1.0.16"
+        minSdk 26   // Match TronLink Android 4.25.0
+        versionCode 17
+        versionName "1.0.17"
         multiDexEnabled true
         consumerProguardFiles "consumer-rules.pro"
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'

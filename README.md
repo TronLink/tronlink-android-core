@@ -13,22 +13,59 @@ For full details — what is collected, what is never collected, how anonymizati
 
 ## Requirements
 
-- Android 21+
-- Java 1.8+
+- Android 8.0 (API 26) or later
+- Java 17 bytecode and core library desugaring
 
-## How to use
+## Direct AAR integration (TronLink Android 4.25.0)
 
-Add the JitPack maven repository.
+Verify the 1.0.17 release AAR before copying it to `app/aar/core-release.aar`.
+For a local build, run `./gradlew :core:assembleRelease` and use
+`core/build/outputs/aar/core-release.aar`.
 
+Add the local directory to the host's repositories in `settings.gradle`.
+
+```groovy
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        flatDir { dirs 'app/aar' }
+    }
+}
 ```
-maven { url "https://jitpack.io"  }
+
+The host resolves runtime dependencies for a standalone AAR. Keep the app's
+existing dependencies (see [core/build.gradle](./core/build.gradle) for the
+library's dependencies). The relevant parts of `app/build.gradle` are shown below.
+
+```groovy
+android {
+    defaultConfig {
+        minSdk 26
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
+    }
+    packaging {
+        resources.excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF']
+    }
+}
+
+dependencies {
+    implementation(name: 'core-release', ext: 'aar')
+    implementation('io.grpc:grpc-protobuf:1.75.0') {
+        exclude group: 'com.google.api.grpc', module: 'proto-google-common-protos'
+    }
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+}
 ```
 
-Add dependency.
-
-```
-implementation 'com.github.TronLink:tronlink-android-core:1.0.2@aar'
-```
+Core bundles the Google proto classes. The host excludes the duplicate gRPC
+dependency and the Java 9 OSGi manifest shared by Bouncy Castle and JSpecify.
+When replacing a pinned AAR, update its source record and the verified SHA-256
+in the host's Gradle verification metadata.
 
 ## Integrity Check
 
