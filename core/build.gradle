@@ -10,21 +10,15 @@ android {
     compileSdk 36
     namespace = "org.tron"
     defaultConfig {
-        minSdk 21
-        versionCode 16
-        versionName "1.0.16"
+        minSdk 26   // Match TronLink Android 4.25.0
+        versionCode 17
+        versionName "1.0.17"
         multiDexEnabled true
         consumerProguardFiles "consumer-rules.pro"
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         aarMetadata {
             minCompileSdk = 21
         }
-    }
-    dexOptions {
-        javaMaxHeapSize "4g"
-        preDexLibraries = false
-        additionalParameters += '--multi-dex'
-        additionalParameters += '--set-max-idx-number=35000'
     }
     buildTypes {
         release {
@@ -46,6 +40,9 @@ android {
     }
     buildFeatures {
         buildConfig = true
+    }
+    publishing {
+        singleVariant("release")
     }
     lintOptions {
         checkReleaseBuilds true
@@ -103,10 +100,12 @@ dependencies {
     implementation 'org.apache.commons:commons-lang3:3.5'
     implementation 'androidx.multidex:multidex:2.0.0'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
-    implementation 'org.bouncycastle:bcprov-jdk18on:1.84'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.86'
 
-    compileOnly 'org.projectlombok:lombok:1.18.24'
-    annotationProcessor 'org.projectlombok:lombok:1.18.24'
+    // 1.18.34 matches the main tronlink-android project; 1.18.24 breaks on JDK 21 javac
+    // (NoSuchFieldError: JCImport.qualid changed type in JDK 21, fixed in Lombok 1.18.30+).
+    compileOnly 'org.projectlombok:lombok:1.18.34'
+    annotationProcessor 'org.projectlombok:lombok:1.18.34'
     // SLF4J
     implementation 'org.slf4j:slf4j-api:1.7.25'
 
@@ -128,12 +127,20 @@ publishing {
     publications {
         // Creates a Maven publication called "release".
         release(MavenPublication) {
-            groupId = 'org.tronlink'
+            groupId = providers.gradleProperty('walletCorePublicationGroup').getOrElse('org.tronlink')
             artifactId = 'tronlink-android-core'
-            version = "${android.defaultConfig.versionName}"
+            version = providers.gradleProperty('walletCorePublicationVersion')
+                    .getOrElse("${android.defaultConfig.versionName}")
             afterEvaluate {
                 from components.release
             }
+        }
+    }
+    repositories {
+        maven {
+            name = 'WalletIntegration'
+            url = uri(providers.gradleProperty('walletCoreRepository')
+                    .getOrElse(layout.buildDirectory.dir('wallet-integration-repo').get().asFile.absolutePath))
         }
     }
 }

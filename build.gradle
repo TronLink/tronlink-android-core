@@ -1,13 +1,15 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 buildscript {
-    ext.kotlin_version = "1.8.20"
+    ext.kotlin_version = "2.2.0"
 
     repositories {
         google()
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.5.1'
+        // Toolchain (Gradle 8.11.1 / AGP 8.10.0 / Kotlin 2.2.0) kept in sync with the main
+        // tronlink-android project; AGP 8.10.0 officially supports compileSdk 36 (closes Q-13).
+        classpath 'com.android.tools.build:gradle:8.10.0'
         classpath "com.google.protobuf:protobuf-gradle-plugin:0.9.1"
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
 

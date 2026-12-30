@@ -13,8 +13,8 @@ import retrofit2.http.POST;
  * desc:
  **/
 public interface ReporterHttpApi {
-    @Headers({"Content-Type: application/json", "Accept: application/json", "Signature: true"})
-    @POST("api/stat/some")
+    @Headers({"Content-Type: application/json;charset=utf-8", "Accept: application/json"})
+    @POST("/api/stat/some")
     Observable<StatDataResponse> uploadStatData(@Body RequestBody statData);
 
 }

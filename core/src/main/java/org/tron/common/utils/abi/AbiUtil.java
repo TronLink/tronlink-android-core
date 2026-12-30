@@ -17,6 +17,7 @@ import org.tron.walletserver.AddressUtil;
 
 import java.io.IOException;
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -56,6 +57,13 @@ public class AbiUtil {
         int end = methodSign.lastIndexOf(')');
         try {
             String typeString = methodSign.subSequence(start, end).toString();
+            // accepted (Q-03): the tuple branch slices by first-"tuple"/last-")" positions,
+            // so a leading tuple gains an empty type inserted before it, every parameter
+            // after the tuple is dropped, and multiple tuples merge into one token; only
+            // tuple-last signatures parse correctly. The broken shapes then fail fast in
+            // pack() (coder count/null mismatch) rather than producing calldata that
+            // mismatches the selector. Kept as-is on a shipping wallet instead of
+            // re-splitting signatures by parenthesis depth.
             if (typeString.contains("tuple")) {
                 int startTuple = typeString.indexOf("tuple");
                 int endTuple = typeString.lastIndexOf(")") + 1;
@@ -128,6 +136,13 @@ public class AbiUtil {
         CoderArray(String arrayType, int length) {
             this.elementType = arrayType;
             this.length = length;
+            // accepted (Q-04): an array is marked dynamic only when it is variable-length
+            // (length == -1). A fixed-length array whose element type is dynamic — e.g.
+            // string[2], bytes[2], bytes[][2] — is dynamic per the ABI spec but is treated as
+            // static here, so pack() inlines it instead of emitting a head/tail offset and the
+            // offsets of the following parameters are wrong. The sibling CoderTuple already
+            // handles this via isDynamicType(); CoderArray is left as-is and documented as a
+            // known limitation rather than changing ABI encoding output on a shipping wallet.
             this.dynamic = (length == -1);
         }
 
@@ -271,6 +286,7 @@ public class AbiUtil {
     static class CoderNumber extends Coder {
 
         @Override
+        // accepted: [Q-03] soft-coerce + truncate decimals for ABI ints; strict fail breaks existing UI/DApp paths. Scan 0727.
         byte[] encode(String value) {
             value = DecimalUtils.toString(DecimalUtils.toBigDecimal(value));
             if (!AddressUtil.isEmpty(value) && value.contains("."))
@@ -290,6 +306,9 @@ public class AbiUtil {
             }
 
             DataWord word = new DataWord(bytes);
+            // Compatibility contract: Swap approval flows use "-1" as the unlimited-allowance
+            // sentinel for approve(address,uint256). The two's-complement encoding below maps it
+            // to uint256 max (0xffff...ffff). Migrate those callers before rejecting "-1" here.
             if (bigInteger.compareTo(new BigInteger("0")) == -1) {
                 word.negate();
             }
@@ -302,6 +321,13 @@ public class AbiUtil {
         }
     }
 
+    // accepted (Q-10): fixed-size bytesN is not strictly validated. The paramTypeBytes regex
+    // accepts any N (including bytes0 and bytes33+), N is never parsed, and encode() places
+    // whatever hex value it is given left-aligned into a 32-byte word without requiring the
+    // value to be exactly N bytes; a value longer than 32 bytes throws
+    // ArrayIndexOutOfBoundsException from the arraycopy rather than a typed input error.
+    // Accepted as a known limitation for now; not tightened to avoid a behavior change on the
+    // ABI encoding path of a shipping wallet.
     static class CoderFixedBytes extends Coder {
 
         @Override
@@ -347,6 +373,7 @@ public class AbiUtil {
     static class CoderBool extends Coder {
 
         @Override
+        // accepted: [Q-03] non-true/1 bool strings encode as false for UI compatibility. Scan 0727.
         byte[] encode(String value) {
             if (value.equals("true") || value.equals("1")) {
                 return new DataWord(1).getData();
@@ -404,7 +431,7 @@ public class AbiUtil {
             }
             data = Hex.decode(value);
         } else {
-            data = value.getBytes();
+            data = value.getBytes(StandardCharsets.UTF_8);
         }
         return encodeDynamicBytes(data);
     }
@@ -436,7 +463,7 @@ public class AbiUtil {
     }
 
     private static byte[] encodeDynamicBytes(String value) {
-        byte[] data = value.getBytes();
+        byte[] data = value.getBytes(StandardCharsets.UTF_8);
         List<DataWord> ret = new ArrayList<>();
         ret.add(new DataWord(data.length));
         return encodeDynamicBytes(data);
@@ -521,7 +548,8 @@ public class AbiUtil {
 
     public static String parseMethod(String methodSign, String input, boolean isHex) {
         byte[] selector = new byte[4];
-        System.arraycopy(Hash.sha3(methodSign.getBytes()), 0, selector, 0, 4);
+        System.arraycopy(
+                Hash.sha3(methodSign.getBytes(StandardCharsets.UTF_8)), 0, selector, 0, 4);
         if (input.length() == 0) {
             return Hex.toHexString(selector);
         }

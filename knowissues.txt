@@ -3,9 +3,12 @@
 ## Scan report 2026-07-14 (slash)
 
 - S-04 (MEDIUM): scrypt parameter combination can allocate ~8 GiB before MAC verify.
-  Accepted: keystore import is app-internal only; KeyStoreUtils has no external/untrusted
-  caller path for attacker-supplied JSON. Scan report 2026-07-14.
-  Location: KeyStoreUtils.decryptToByte (scrypt n/r/p checks)
+  Accepted (premise corrected 2026-08-12 after scan 2026-08-11 reopened it as S-07):
+  keystore JSON is user-pasted/untrusted, but the worst case is a local availability
+  hit (OOM/high CPU) on the importing user's own device — no key material, signing,
+  or asset path is exposed — and tighter combined caps risk rejecting
+  odd-but-legitimate third-party keystores. Scan reports 2026-07-14 / 2026-08-11.
+  Location: KeyStoreUtils.decryptToByte (scrypt n/r/p checks; pbkdf2 c cap)
 
 - S-08 (MEDIUM): Illegal hex nibble not rejected in Numeric.hexStringToByteArray;
   Character.digit(-1) silently packs wrong bytes. Accepted: dirty input comes from
@@ -56,3 +59,129 @@
   on oversized input. Accepted: no in-repo callers (Numeric.toBytesPadded used instead);
   helper robustness only, no asset/signing path. Scan report 2026-07-21.
   Location: org/tron/common/utils/ByteArray.java toBytesPadded
+
+## Scan report 2026-07-27 (jacky)
+
+- Q-03 (MAJOR): ABI scalar illegal values soft-coerced (DecimalUtils→0, CoderNumber
+  truncates decimals, CoderBool non-true/1→false). Accepted: strict parse breaks
+  existing UI/DApp amount input paths; keep soft coerce + one-line accepted comments.
+  Scan report 2026-07-27.
+  Location: DecimalUtils.toBigDecimal; AbiUtil.CoderNumber/CoderBool.encode
+
+- Q-06 (MAJOR): Signed Int/Fixed range uses bitLength()<=bitSize (off-by-one vs
+  [-2^(n-1), 2^(n-1)-1]). Accepted: same rule as upstream web3j IntType; keep
+  parity, do not tighten signed bounds. Scan report 2026-07-27.
+  Location: IntType.isValidBitCount; FixedPointType.isValidBitCount
+
+- S-04 (MEDIUM): Bouncy Castle 1.69 ASN.1 OID DoS (CVE-2025-8885) reachable via
+  public ECKey.verify(byte[],byte[],byte[]) → decodeFromDER. Accepted: upgrade
+  has wide crypto regression surface; verify usually sees wallet-bounded DER.
+  Scan report 2026-07-27.
+  Location: core/build.gradle bcprov-jdk15on:1.69; ECKey.verify / decodeFromDER
+
+Q-14 (scan 2026-07-29): Accepted without behavior changes. Bip32ECKeyPair and
+  ABI Array remain aligned with LFDT-web3j upstream. ECKey cached byte getters and
+  the legacy public BIP39 word array retain their existing API behavior to avoid
+  crypto, ABI, and source-compatibility regressions.
+Q-02 (scan 2026-07-29): TransactionUtils.setTimestamp keeps its legacy behavior.
+  Changing timestamp selection would alter serialized raw_data, transaction hashes, and
+  signing inputs, so the compatibility/regression risk is higher than accepting the finding.
+
+## Scan report 2026-08-03 (slash)
+
+- S-04 (MEDIUM): ABI byte offsets can overflow when converted to hex-character indexes.
+  Accepted: malformed RPC or contract return data can abort ABI decoding but cannot mutate
+  assets or sign/broadcast; a defensive fix needs caller-contract and DynamicStruct-safe
+  handling. Scan report 2026-08-03.
+  Locations: org/tron/common/crypto/TypeDecoder.java;
+  org/tron/common/crypto/DefaultFunctionReturnDecoder.java
+
+- Q-01 (MAJOR): TransactionUtils.setTimestamp retains its legacy parameter behavior.
+  Accepted: network expiration validation limits practical impact, while changing raw_data,
+  transaction IDs, and signing inputs has higher compatibility risk. Scan report 2026-08-03.
+  Location: org/tron/common/utils/TransactionUtils.java setTimestamp
+
+- Q-04 (MAJOR): TriggerLoad displays signed intN words as unsigned values and retains ABI
+  padding when displaying bytesN. Accepted: negative intN parameters are uncommon and the
+  bytesN difference is display-only; calldata, signing, broadcasting, and on-chain asset
+  execution remain unchanged. Scan report 2026-08-03.
+  Location: org/tron/common/utils/TriggerLoad.java parseDataBytes
+
+- Q-16 (MINOR): ECKey.equals retains asymmetric private/public-only comparison behavior.
+  Accepted: there are no in-repo equality or collection callers, while changing the public
+  crypto API equality semantics has higher compatibility risk. Scan report 2026-08-03.
+  Location: org/tron/common/crypto/ECKey.java equals
+
+- S-08 (LOW): Metrics address, UID, balance, and transaction profile remain plaintext in
+  the Room database. Accepted: the app sandbox and allowBackup=false protect this
+  metrics-only cache; encryption requires host-managed keys and a migration.
+  Location: org/tron/metrics/dao/MetricsDatabase.java
+
+- Q-08 (MAJOR): Metrics upload does not interpret the response business code. Accepted:
+  cache deletion already requires the existing data.txt confirmation, while the backend
+  success-code contract is not defined in this repository and guessing it could prevent
+  legitimate acknowledgements.
+  Location: org/tron/metrics/reporter/DataUploader.java
+
+- Q-09 (MAJOR): Metrics upload prepares all updated rows in one batch. Accepted: paging
+  requires coordinated per-batch acknowledgement semantics across DAO, repositories, and
+  uploader; current failures retain the metrics-only cache for a later retry.
+  Location: org/tron/metrics/reporter/DataPreparationManager.java
+
+- Q-13 (MINOR): uid_mapping has no database unique index on address. Accepted: adding one
+  safely requires duplicate reconciliation plus atomic insert-or-query migration semantics;
+  the repository-wide lock covers normal in-process app access.
+  Location: org/tron/metrics/bean/UIdMappingEntity.java
+
+- Q-03 (MAJOR): AbiUtil.getTypes slices tuple signatures by first-"tuple"/last-")"
+  positions: a leading tuple gains an empty inserted type, parameters after the tuple are
+  dropped, and multiple tuples merge into one token; only tuple-last signatures parse
+  correctly. Accepted: the broken shapes fail fast in pack() instead of producing calldata
+  that mismatches the selector, and signature parsing on a shipping wallet is left
+  unchanged. Scan report 2026-08-03.
+  Location: org/tron/common/utils/abi/AbiUtil.java getTypes
+
+- Q-07 (MAJOR): EIP-712 integer array elements are hand-padded from the raw BigInteger
+  without constructing the declared UintN/IntN, so no bit-width or sign check runs (uint8[]
+  accepts 256, uint*[] accepts negatives) and the resulting hashes cannot be reproduced by
+  standard verifiers. Accepted: mirrors upstream web3j StructuredDataEncoder; an
+  out-of-range element only yields a signature external verifiers reject. Scalar fields and
+  bytesN[] elements already enforce their declared type. Scan report 2026-08-03.
+  Location: org/tron/common/crypto/StructuredDataEncoder.java convertToEncodedItem
+
+- S-07 (LOW): KeyStoreUtils still leaves some zeroable secret copies to the GC: password
+  UTF-8 copies are passed inline to both KDF branches and never wiped, getKeyStore runs its
+  KDF before the try so a KDF failure skips the passwordBytes wipe, and decrypt /
+  getPrivateWithKeyStore drop plaintext private-key arrays without zeroing. Accepted:
+  outputs and exception semantics are unchanged; derivedKey/encryptKey wipes plus the app
+  sandbox remain the mitigation, consistent with the accepted S-A09 ECKey private-key copy
+  contract. Scan report 2026-08-03.
+  Location: org/tron/net/KeyStoreUtils.java getKeyStore/decryptToByte/decrypt
+
+- Q-15 (MINOR, partially fixed 2026-09-14): Bip32ECKeyPair.getChainCode now returns a
+  defensive copy, preventing callers from changing subsequent child derivations.
+  ECKey.getAddress and ECKey.getNodeId still return their internal/cached arrays, so
+  a caller mutating the result poisons the cached address/node id subsequent callers see.
+  Remaining risk accepted: no in-repo caller mutates these, and switching to per-call
+  clones changes reference semantics on a hot wallet API. Scan report 2026-08-03.
+  Remaining location: org/tron/common/crypto/ECKey.java getAddress/getNodeId
+
+## Private-key / RNG audit 2026-09-15 (disposition 2026-09-17)
+
+- F02 (P2): Mnemonic keystore decryption does not validate the recovered mnemonic
+  against an address; changing the unauthenticated IV can corrupt the returned phrase.
+  Accepted by user on 2026-09-17: retain the existing keystore and import behavior.
+  Main-app callers pass the saved wallet's address, while batch saves reuse one
+  mnemonic keystore across accounts sharing a phrase. Its address is therefore not
+  necessarily account zero or the current child account; a blanket address check
+  would reject legitimate existing data. This acceptance does not claim that the
+  current mnemonic decryption path validates the recovered address.
+  Location: KeyStoreUtils.getMnemonicWithKeyStore; main-app WalletUtils.saveWallet
+
+- F03 (P3): TronCastleProvider initialization removes the process-wide BC provider;
+  Hash initialization subsequently registers the SDK provider, potentially affecting
+  other libraries' named-provider lookups or provider configuration.
+  Accepted by user on 2026-09-17: retain existing provider initialization behavior.
+  SDK key generation already uses the provider object directly; no affected host
+  consumer was confirmed. Host integration side effects remain a known limitation.
+  Location: TronCastleProvider.Holder; Hash static initializer

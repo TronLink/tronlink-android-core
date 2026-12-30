@@ -105,6 +105,11 @@ public class AddressUtil {
     }
 
 
+    /**
+     * Removes Base58Check encoding or optional hexadecimal/network prefixes.
+     * A hex {@code 41} is a network prefix only at the 21-byte address width;
+     * at 20 bytes it belongs to the address payload and must be preserved.
+     */
     public static String replace41Address(String address) {
         if (address == null) {
             // Fail fast on malformed input instead of throwing a bare NPE on
